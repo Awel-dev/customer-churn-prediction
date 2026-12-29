@@ -20,7 +20,7 @@ We used Python and the Pandas library to load the CSV file into a DataFrame.
 ```python
 import pandas as pd
 
-file_path = r"C:\Users\hp\Desktop\AI_Project\data\raw\WA_Fn-UseC_-Telco-Customer-Churn.csv"
+file_path = "../data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv"
 
 df = pd.read_csv(file_path)
 
@@ -148,11 +148,11 @@ We used `df["Churn"].value_counts()` to examine the distribution of the target v
 
 | Churn status | Number of customers | Percentage |
 |---|---:|---:|
-| No | 5,174 | 73.45% |
-| Yes | 1,869 | 26.55% |
+| No | 5,174 | 73.46% |
+| Yes | 1,869 | 26.54% |
 | **Total** | **7,043** | **100%** |
 
-The results show that approximately 73.45% of customers stayed with the company, while 26.55% discontinued its services.
+The results show that approximately 73.46% of customers stayed with the company, while 26.54% discontinued its services.
 
 This indicates that the dataset has a **class imbalance**, because the number of customers who stayed is considerably higher than the number who churned.
 
@@ -202,7 +202,9 @@ We used:
 df.duplicated().sum()
 ```
 
-The result was zero, indicating that no completely duplicated rows were identified.
+The result was zero, indicating that no completely duplicated rows (including `customerID`) were identified.
+
+Checking duplicates **excluding `customerID`** (`df.drop(columns=["customerID"]).duplicated().sum()`) reveals **22** rows with identical feature and target values. Because each row has a unique `customerID`, these records were retained as distinct customer accounts rather than dropped.
 
 ### D. Customer ID Uniqueness
 
@@ -251,7 +253,7 @@ The dataset contains 7,043 customer records and 21 columns, including 19 potenti
 
 We identified `Churn` as the target variable and established that the project is a supervised binary classification problem. We also discovered 11 whitespace-only entries in `TotalCharges`, found no completely duplicated rows, and confirmed that all customer IDs are unique.
 
-The target distribution revealed that 26.55% of customers churned and 73.45% remained, indicating class imbalance.
+The target distribution revealed that 26.54% of customers churned and 73.46% remained, indicating class imbalance.
 
 These findings provide the necessary understanding of the dataset before proceeding to exploratory data analysis and data preprocessing.
 
