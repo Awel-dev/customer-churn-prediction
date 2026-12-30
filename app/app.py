@@ -244,8 +244,17 @@ def _build_theme_css(dark_mode: bool) -> str:
 .st-key-theme_toggle {{
     display: flex !important;
     justify-content: flex-end !important;
-    width: 100% !important;
+    align-self: flex-end !important;
+    margin-left: auto !important;
+    width: fit-content !important;
     margin-bottom: 0.15rem !important;
+}}
+.st-key-theme_toggle > div,
+.st-key-theme_toggle div[data-testid="stButton"] {{
+    width: fit-content !important;
+    display: flex !important;
+    justify-content: flex-end !important;
+    margin-left: auto !important;
 }}
 .st-key-theme_toggle button {{
     width: auto !important;
@@ -255,6 +264,13 @@ def _build_theme_css(dark_mode: bool) -> str:
     padding: 0 0.72rem !important;
     border-radius: 999px !important;
     font-size: 0.92rem !important;
+}}
+/* Balanced inner padding inside the header card so buttons never touch edges */
+.st-key-card_header {{
+    padding: 0.9rem 1.15rem 1.05rem 1.15rem !important;
+}}
+.st-key-card_header .header-links {{
+    padding: 0 0.1rem 0.1rem 0.2rem;
 }}
 .sidebar-link {{
     display: inline-flex;
