@@ -240,13 +240,21 @@ def _build_theme_css(dark_mode: bool) -> str:
     background: {t["btn_hover"]};
     border-color: {t["accent"]};
 }}
-/* Keep header theme toggle compact, square, and vertically matched with pill links */
+/* Right-aligned compact theme toggle sitting cleanly above the header card */
+.st-key-theme_toggle {{
+    display: flex !important;
+    justify-content: flex-end !important;
+    width: 100% !important;
+    margin-bottom: 0.15rem !important;
+}}
 .st-key-theme_toggle button {{
-    height: 2.25rem !important;
-    min-height: 2.25rem !important;
-    padding: 0 0.5rem !important;
-    border-radius: 9px !important;
-    font-size: 0.95rem !important;
+    width: auto !important;
+    min-width: 2.5rem !important;
+    height: 2.1rem !important;
+    min-height: 2.1rem !important;
+    padding: 0 0.72rem !important;
+    border-radius: 999px !important;
+    font-size: 0.92rem !important;
 }}
 .sidebar-link {{
     display: inline-flex;
@@ -954,8 +962,8 @@ div[data-baseweb="select"] > div {{
     .header-links {{
         justify-content: flex-start !important;
         flex-wrap: wrap !important;
-        gap: 0.4rem !important;
-        margin-top: 0.2rem !important;
+        gap: 0.45rem !important;
+        margin-top: 0.45rem !important;
     }}
     .pill-link {{
         height: 2.05rem !important;
@@ -964,9 +972,9 @@ div[data-baseweb="select"] > div {{
     }}
     .st-key-theme_toggle button {{
         width: auto !important;
-        min-width: 2.5rem !important;
-        height: 2.05rem !important;
-        min-height: 2.05rem !important;
+        min-width: 2.4rem !important;
+        height: 2.0rem !important;
+        min-height: 2.0rem !important;
     }}
     /* Stack card title and meta cleanly instead of colliding */
     .card-head {{
@@ -1401,10 +1409,20 @@ def main() -> None:
             unsafe_allow_html=True,
         )
 
-    # Unified Header Card: Title + Dataset + Source Code + Theme toggle inside one bordered card
+    # Compact theme toggle cleanly above the header card (never overlaps on mobile)
+    theme_icon = "☀️" if st.session_state["dark_mode"] else "🌙"
+    if st.button(
+        theme_icon,
+        key="theme_toggle",
+        help="Toggle light / dark theme",
+    ):
+        st.session_state["dark_mode"] = not st.session_state["dark_mode"]
+        st.rerun()
+
+    # Header Card: Title + Dataset + Source Code (clean 2-column layout)
     with st.container(border=True, key="card_header"):
-        h_title, h_links, h_theme = st.columns(
-            [3.9, 1.55, 0.36], gap="small", vertical_alignment="center"
+        h_title, h_links = st.columns(
+            [3.6, 1.5], gap="small", vertical_alignment="center"
         )
         with h_title:
             st.markdown(
@@ -1432,16 +1450,6 @@ def main() -> None:
                 """,
                 unsafe_allow_html=True,
             )
-        with h_theme:
-            theme_icon = "☀️" if st.session_state["dark_mode"] else "🌙"
-            if st.button(
-                theme_icon,
-                key="theme_toggle",
-                help="Toggle light / dark theme",
-                width="stretch",
-            ):
-                st.session_state["dark_mode"] = not st.session_state["dark_mode"]
-                st.rerun()
 
     tab_predict, tab_about = st.tabs(["🔮 Churn Predictor", "📘 Problem & Business Value"])
 
