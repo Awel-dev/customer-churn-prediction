@@ -18,8 +18,9 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Generated model files
+# Generated model files (track only the small deployed pipeline)
 models/*.pkl
 models/*.joblib
+!models/logistic_regression_pipeline.joblib
 
 

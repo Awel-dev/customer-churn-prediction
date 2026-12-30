@@ -1,9 +1,11 @@
 """Model loading, input validation, and churn prediction helpers."""
 
+import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import joblib
+import numpy as np
 import pandas as pd
 
 from src.preprocessing import (
@@ -241,3 +243,124 @@ def predict_churn(
         "threshold": float(threshold),
         "warnings": warnings,
     }
+
+
+def _sigmoid(z: float) -> float:
+    """Numerically stable logistic sigmoid."""
+    if z >= 0:
+        exp_neg = math.exp(-z)
+        return 1.0 / (1.0 + exp_neg)
+    exp_pos = math.exp(z)
+    return exp_pos / (1.0 + exp_pos)
+
+
+def _format_driver_label(feature: str, value: Any) -> str:
+    """Produce a concise, human-readable label for a customer feature value."""
+    if feature == "tenure":
+        months = int(value)
+        prefix = "Short tenure" if months <= 12 else ("Long tenure" if months >= 36 else "Tenure")
+        return f"{prefix} ({months} mo)"
+    if feature == "Contract":
+        return f"{value} contract"
+    if feature == "InternetService":
+        return "No internet service" if value == "No" else f"{value} internet"
+    if feature == "PaymentMethod":
+        return str(value)
+    if feature == "MonthlyCharges":
+        return f"Monthly charges (${float(value):.2f})"
+    if feature == "TotalCharges":
+        return f"Total charges (${float(value):.2f})"
+    if feature == "SeniorCitizen":
+        return "Senior citizen" if int(value) == 1 else "Non-senior customer"
+    if feature == "PaperlessBilling":
+        return "Paperless billing" if value == "Yes" else "Mailed billing"
+    if feature in INTERNET_SERVICE_ADDONS:
+        pretty = {
+            "OnlineSecurity": "Online Security",
+            "OnlineBackup": "Online Backup",
+            "DeviceProtection": "Device Protection",
+            "TechSupport": "Tech Support",
+            "StreamingTV": "Streaming TV",
+            "StreamingMovies": "Streaming Movies",
+        }[feature]
+        if value == "Yes":
+            return f"{pretty} enabled"
+        if value == "No":
+            return f"No {pretty}"
+        return f"{pretty}: {value}"
+    if feature == "PhoneService":
+        return "Phone service" if value == "Yes" else "No phone service"
+    if feature == "MultipleLines":
+        if value == "Yes":
+            return "Multiple phone lines"
+        if value == "No":
+            return "Single phone line"
+        return "No phone service"
+    if feature in ("Partner", "Dependents"):
+        return f"Has {feature.lower()}" if value == "Yes" else f"No {feature.lower()}"
+    return f"{feature}: {value}"
+
+
+def get_top_risk_drivers(
+    customer_data: Dict[str, Any],
+    model=None,
+    top_n: int = 5,
+) -> List[Dict[str, Any]]:
+    """Return the top per-customer churn risk drivers from Logistic Regression.
+
+    Each driver reports the exact log-odds contribution ``x_i * coef_i`` grouped
+    by original feature and the corresponding single-feature probability shift
+    ``p(x) - sigmoid(logit(x) - contribution)`` in percentage points.
+    """
+    pipeline = load_model() if model is None else model
+    valid_categories = get_valid_categories(pipeline)
+    cleaned, _ = validate_customer_input(customer_data, valid_categories)
+    input_df = build_input_dataframe(cleaned)
+
+    preprocessor = pipeline.named_steps["preprocessor"]
+    classifier = pipeline.named_steps["classifier"]
+
+    X_tx = preprocessor.transform(input_df)
+    if hasattr(X_tx, "toarray"):
+        x_vec = X_tx.toarray()[0]
+    else:
+        x_vec = np.asarray(X_tx)[0]
+
+    feature_names = preprocessor.get_feature_names_out()
+    coefs = classifier.coef_[0]
+    intercept = float(classifier.intercept_[0])
+
+    # Group transformed feature contributions back to original raw features
+    grouped: Dict[str, float] = {}
+    for fname, x_val, coef in zip(feature_names, x_vec, coefs):
+        contrib = float(x_val * coef)
+        if contrib == 0.0:
+            continue
+        if fname.startswith("num__"):
+            raw_feat = fname[len("num__"):]
+        elif fname.startswith("cat__"):
+            rest = fname[len("cat__"):]
+            raw_feat = next(
+                (col for col in CATEGORICAL_FEATURES if rest.startswith(f"{col}_")),
+                rest,
+            )
+        else:
+            raw_feat = fname
+        grouped[raw_feat] = grouped.get(raw_feat, 0.0) + contrib
+
+    total_logit = intercept + sum(grouped.values())
+    base_prob = _sigmoid(total_logit)
+
+    drivers = []
+    for feat, log_odds_contrib in grouped.items():
+        without_feat_prob = _sigmoid(total_logit - log_odds_contrib)
+        delta_pct_pts = (base_prob - without_feat_prob) * 100.0
+        drivers.append({
+            "feature": feat,
+            "label": _format_driver_label(feat, cleaned[feat]),
+            "log_odds_impact": log_odds_contrib,
+            "prob_impact_pp": delta_pct_pts,
+        })
+
+    drivers.sort(key=lambda d: abs(d["prob_impact_pp"]), reverse=True)
+    return drivers[:top_n]
